@@ -18,6 +18,7 @@ if (-not $SemCompilar) {
     Step "0. Compilar o editor (C++)" (Join-Path $UE "Engine\Build\BatchFiles\Build.bat") @("ExtractingStardustEditor", "Win64", "Development", "-Project=$Project", "-WaitMutex") $null
 }
 Step "1. Kit das plantas (Blender)" $Blender @("--python-use-system-env", "-b", "-P", "Scripts/selva/export_selva_kit.py", "--", "$SelvaFwd/kit") "$Selva\kit\SM_Selva_kapok.fbx"
+Step "1b. Pontes, gruta e cascatas (Blender)" $Blender @("--python-use-system-env", "-b", "-P", "Scripts/selva/export_selva_pieces.py", "--", $SelvaFwd) "$Selva\ue\pieces\pieces.json"
 Step "2. Mundo para o Unreal (Blender)" $Blender @("--python-use-system-env", "-b", "-P", "Scripts/selva/export_selva_unreal.py", "--", $SelvaFwd) "$Selva\ue\props.json"
 $env:EX_SELVA_DIR = $SelvaFwd
 Step "3. Importar para /Game/Selva" (Join-Path $UE "Engine\Binaries\Win64\UnrealEditor-Cmd.exe") @($Project, "-run=pythonscript", "-script=$RootFwd/Scripts/selva/import_selva.py", "-unattended") $null

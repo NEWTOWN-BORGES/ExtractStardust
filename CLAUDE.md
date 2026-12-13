@@ -37,6 +37,17 @@ cima, para baixo, esquerda, direita), muitas curvas, muitos saltos."
   8-16 m da margem da pista e das bifurcações para receberem colisores cilíndricos invisíveis só nos troncos; folhas,
   copas e o resto da vegetação ficam sem colisão. A resolução continua nos 3 m; reconstruir o mapa aplica a colisão.
   O `Selva.umap` local excede o limite de 100 MB do GitHub e não é enviado; é reconstruído pelo importador no PC.
+- **2026-12-13 (jogador: "o mapa está injogável, lento, trava muito e a build está incompleta"):**
+  - Peças que faltavam: `export_selva_pieces.py` (passo 1b do `importar_selva.ps1`) exporta dos `.blend` dos setores
+    as pontes das bifurcações (`Ponte_*`), a gruta do S5 (`CaveRoof`, `CaveRoots`) e as cascatas (`Falls*`), já no
+    referencial do mundo. Entram em `/Game/World/Tunnels` como os tetos do deserto. Pontes e gruta têm colisão
+    complexa; as cascatas não têm colisão.
+  - Mais leve:
+    - só as árvores grandes fazem sombra e entram nos campos de distância;
+    - corte a 150 / 600 / 1200 / 3000 m;
+    - cobertura baixa só junto à estrada, no máximo 250 mil plantas;
+    - paisagem em Nanite.
+  - O teste `-EXRaceTest` mostra `stat unit` e `stat gpu` nas fotos de `Saved/RaceTest`. PR #4.
 - **Fotos HD** (`Docs/SELVA/HD`, com o nome do setor e de cada vista): S1 a S6 feitas. Ficaram em pausa (jogador, 2026-11-02,
   para compilar em casa) o S7 a S10 e a foto 3D do mapa inteiro: `python3 Scripts/selva/fotos_hd.py <pasta> 7 8 9 10`, depois
   `python3 Scripts/selva/render_selva_3d.py <pasta> Docs/SELVA/MAPA_SELVA_3D.jpg size=2400x1350 samples=32` (com os 10

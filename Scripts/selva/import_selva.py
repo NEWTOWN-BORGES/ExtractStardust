@@ -62,7 +62,10 @@ for path in files:
 LEAVES = {"M_Leaf_Broad": "T_Leaf_Broad", "M_Leaf_Small": "T_Leaf_Small", "M_Frond": "T_Frond", "M_Fan": "T_Fan", "M_Cecropia": "T_Cecropia"}
 COLOURS = {"M_Bark": (0.16, 0.11, 0.07), "M_Bark_Kapok": (0.34, 0.32, 0.28), "M_Bark_Palm": (0.22, 0.17, 0.12),
            "M_Bark_Cecropia": (0.55, 0.55, 0.5), "M_Stone": (0.28, 0.27, 0.25), "M_Termite": (0.36, 0.19, 0.1),
-           "M_FarCanopy": (0.05, 0.16, 0.04), "M_FarKapok": (0.07, 0.19, 0.05)}
+           "M_FarCanopy": (0.05, 0.16, 0.04), "M_FarKapok": (0.07, 0.19, 0.05),
+           # the set pieces (export_selva_pieces.py): planks, thatch, iron, the falls' white water, the cave's ceiling
+           "M_Deck": (0.24, 0.16, 0.09), "M_Thatch": (0.42, 0.34, 0.18), "M_Rust": (0.30, 0.13, 0.06),
+           "M_Falls": (0.82, 0.88, 0.9), "M_CaveCeiling": (0.12, 0.10, 0.08)}
 
 
 def selva_material(name):
@@ -141,6 +144,54 @@ for path in files:
     unreal.log("SELVAIMPORT %s: %d of %d slots with our materials" % (asset.rsplit("/", 1)[1], fitted, len(slots)))
     if fitted < len(slots):
         failures.append("%s: %d of %d slots" % (asset.rsplit("/", 1)[1], fitted, len(slots)))
+
+# ---- 1b. the set pieces (Scripts/selva/export_selva_pieces.py): the forks' bridges, the cave of S5, the falls. They keep
+# their place in the world and go to /Game/World/Tunnels, where EXDesertBuilder sets them (canyon_field.json lists them).
+# Bridges and cave collide with their own triangles (driven on, hit); the falls have no collision.
+PIECES_JSON = ROOT + "/ue/pieces/pieces.json"
+if os.path.exists(PIECES_JSON):
+    pieces = json.load(open(PIECES_JSON, encoding="utf-8"))
+    ptasks = []
+    for pc in pieces:
+        task = unreal.AssetImportTask()
+        task.filename = ROOT + "/ue/pieces/" + pc["name"] + ".fbx"
+        task.destination_path = "/Game/World/Tunnels"
+        task.destination_name = pc["name"]
+        task.automated = True
+        task.save = True
+        task.replace_existing = True
+        popts = unreal.FbxImportUI()
+        popts.import_mesh = True
+        popts.import_as_skeletal = False
+        popts.import_materials = False
+        popts.import_textures = False
+        pdata = popts.static_mesh_import_data
+        pdata.combine_meshes = True
+        pdata.auto_generate_collision = False
+        pdata.generate_lightmap_u_vs = False
+        pdata.transform_vertex_to_absolute = True   # each piece keeps its place in the world
+        task.options = popts
+        ptasks.append(task)
+    tools.import_asset_tasks(ptasks)
+    for pc in pieces:
+        ppath = "/Game/World/Tunnels/" + pc["name"]
+        pmesh = eal.load_asset(ppath)
+        if not pmesh:
+            failures.append("missing " + ppath)
+            continue
+        pnanite = pmesh.get_editor_property("nanite_settings")
+        pnanite.enabled = True
+        pmesh.set_editor_property("nanite_settings", pnanite)
+        pbody = pmesh.get_editor_property("body_setup")
+        if pbody:
+            pbody.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX if pc["kind"] == "falls"
+                                      else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        for index, slot in enumerate(pmesh.get_editor_property("static_materials")):
+            pmesh.set_material(index, MATS.get(kit_key(slot.get_editor_property("material_slot_name"))) or MATS.get("M_Stone"))
+        eal.save_asset(ppath)
+    unreal.log("SELVAIMPORT pieces %d (bridges, cave, falls)" % len(pieces))
+else:
+    failures.append("no " + PIECES_JSON + " (Scripts/selva/export_selva_pieces.py): no bridges, cave or falls")
 
 # ---- 2. the data maps (linear, clamped, full size, as the desert's)
 for source, name in (("world_surface.png", "T_SelvaSurface"), ("world_track.png", "T_SelvaTrack")):

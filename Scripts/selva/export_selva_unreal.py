@@ -240,8 +240,12 @@ json.dump({"size": [VX, VY], "data_size": [NX, NY], "spacing_m": RES, "quads_per
            "core_tunnel_offset_m": [0.0, 0.0], "world_size_m": [SX, SY],
            "landscape_material": "/Game/Selva/M_Selva.M_Selva", "water_material": "/Game/Selva/M_SelvaWater.M_SelvaWater",
            "water_planes": water}, open(os.path.join(OUT, "world_unreal.json"), "w"), indent=1)
+# The set pieces (bridges, the cave, the falls: export_selva_pieces.py) ride as the circuit's "tunnels": EXDesertBuilder
+# sets each /Game/World/Tunnels/<name> at the origin, where its vertices already are.
+PIECES = os.path.join(UE, "pieces", "pieces.json")
+piece_names = [{"name": p_["name"]} for p_ in json.load(open(PIECES, encoding="utf-8"))] if os.path.exists(PIECES) else []
 json.dump({"size_x_m": SX, "size_y_m": SY, "cell_m": RES, "z_m": [ZLO, ZHI], "tunnels": [],
-           "grand_circuit": {"closed": False, "lap": {"points": lap, "width_m": widths}, "tunnels": [], "branches": branches},
+           "grand_circuit": {"closed": False, "lap": {"points": lap, "width_m": widths}, "tunnels": piece_names, "branches": branches},
            "expedition": {"name": plan["name"], "length_m": plan["length_m"], "jumps": plan["jumps"]}},
           open(os.path.join(UE, "canyon_field.json"), "w"))
 json.dump({"units": "m", "props": props}, open(os.path.join(UE, "props.json"), "w"))
