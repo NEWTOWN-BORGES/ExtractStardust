@@ -1,5 +1,6 @@
 #include "Race/EXRaceDirector.h"
 
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Flight/EXHoverCraft.h"
 #include "Game/EXProfile.h"
@@ -227,6 +228,14 @@ void AEXRaceDirector::Tick(float DeltaSeconds)
 	if (bInspect)
 	{
 		Inspect(DeltaSeconds);
+	}
+	// The automated test shows where the frame time goes (2026-12-13: CPU game/render and each GPU pass) on its
+	// photos, so a slow map can be read from them.
+	if (bTest && !bInspect && !bStatsShown)
+	{
+		bStatsShown = true;
+		GEngine->Exec(GetWorld(), TEXT("stat unit"));
+		GEngine->Exec(GetWorld(), TEXT("stat gpu"));
 	}
 	// The automated test photographs the race with its HUD every 15 s (Saved/RaceTest).
 	if (bTest && !bInspect && RaceTime >= NextShotTime && !FParse::Param(FCommandLine::Get(), TEXT("EXNoShots")))

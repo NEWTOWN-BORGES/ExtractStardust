@@ -201,6 +201,8 @@ private:
 	EEXRaceMode Mode = EEXRaceMode::Solo;
 	int32 BotCount = 15;
 	bool bReady = false, bStarted = false, bOver = false, bTest = false, bMenu = false;
+	/** The automated test turned on stat unit / stat gpu (once). */
+	bool bStatsShown = false;
 	/** The start crashes (CrashTest): on unless -EXNoCrashTest, or in the automated test and the inspector. */
 	bool bCrashTest = true;
 	int32 CrashTestDone = 0;

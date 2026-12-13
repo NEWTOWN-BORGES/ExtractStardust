@@ -137,19 +137,23 @@ for n in range(1, 11):
         edge_distance = np.empty(0)
     for (kind, x, y, z, yaw, scl), edge_m in zip(sector_props, edge_distance):
         prop = {"mesh": "SM_Selva_" + kind, "x": round(x - SX / 2.0, 2), "y": round(y - SY / 2.0, 2),
-                "z": z, "yaw": yaw, "scale": scl}
+                "z": z, "yaw": yaw, "scale": scl, "_edge": float(edge_m)}
         if kind in LIMITER_TRUNKS and 8.0 <= edge_m <= 16.0:
             radius, height, bottom = LIMITER_TRUNKS[kind]
             prop.update({"track_limiter": True, "trunk_radius_m": radius, "trunk_height_m": height, "trunk_bottom_m": bottom})
         props.append(prop)
     print("SELVA %s box %s, %d x %d, water %.1f m" % (s, meta["box"], nx, ny, meta["water_m"]))
-# Thinning for the frame rate (~1.5 million plants in the ten sectors): every big tree stays; the small ones (shrubs,
-# ferns, stones, branches) keep a third; then at most 350 000 in all, at random.
+# Thinning for the frame rate (~1.5 million plants in the ten sectors; 2026-12-13, "lento, trava muito"): every big
+# tree stays; the small cover (shrubs, ferns, stones, branches) only where the pilot sees it, near the road: 60 % within
+# 60 m of its edge, 15 % to 140 m, none farther; then at most 250 000 plants in all, at random.
 rng_ = np.random.default_rng(7)
 SMALL = {"SM_Selva_" + k_ for k_ in ("shrub_a", "shrub_b", "fern", "stone_a", "stone_b", "branch")}
-props = [p_ for p_ in props if p_["mesh"] not in SMALL or rng_.random() < 0.34]
-if len(props) > 350000:
-    keep_ = rng_.random(len(props)) < 350000.0 / len(props)
+props = [p_ for p_ in props if p_["mesh"] not in SMALL
+         or rng_.random() < (0.6 if p_["_edge"] < 60.0 else (0.15 if p_["_edge"] < 140.0 else 0.0))]
+for p_ in props:
+    p_.pop("_edge", None)
+if len(props) > 250000:
+    keep_ = rng_.random(len(props)) < 250000.0 / len(props)
     props = [p_ for p_, k_ in zip(props, keep_) if k_]
 cover = wsum > 0
 H = np.where(cover, acc / np.maximum(wsum, 1e-9), 0.0).astype(np.float32)

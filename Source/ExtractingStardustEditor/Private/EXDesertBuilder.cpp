@@ -33,6 +33,7 @@
 #include "Materials/MaterialInterface.h"
 #include "RenderingThread.h"
 #include "UObject/Package.h"
+#include "UObject/UnrealType.h"
 #include "World/EXDesertTerrain.h"
 
 namespace
@@ -870,6 +871,13 @@ bool UEXDesertBuilder::BuildDesertMap()
 		Info->UpdateLayerInfoMap(Landscape);
 	}
 	Landscape->ForceLayersFullUpdate();
+	// Nanite landscape (2026-12-13): with virtual shadow maps the classic landscape is the costly part of the shadows.
+	// Set through reflection so it builds on any engine version; the Nanite mesh is made when the map is built or cooked.
+	if (FBoolProperty* NaniteFlag = FindFProperty<FBoolProperty>(ALandscapeProxy::StaticClass(), TEXT("bEnableNanite")))
+	{
+		NaniteFlag->SetPropertyValue_InContainer(Landscape, true);
+		UE_LOG(LogTemp, Display, TEXT("EXWORLD landscape Nanite on"));
+	}
 	FlushRenderingCommands();
 
 	AddSky(World, 0.012f);
@@ -997,6 +1005,13 @@ bool UEXDesertBuilder::BuildWorldMap(const FString& WorldFolder, const FString& 
 		Info->UpdateLayerInfoMap(Landscape);
 	}
 	Landscape->ForceLayersFullUpdate();
+	// Nanite landscape (2026-12-13): with virtual shadow maps the classic landscape is the costly part of the shadows.
+	// Set through reflection so it builds on any engine version; the Nanite mesh is made when the map is built or cooked.
+	if (FBoolProperty* NaniteFlag = FindFProperty<FBoolProperty>(ALandscapeProxy::StaticClass(), TEXT("bEnableNanite")))
+	{
+		NaniteFlag->SetPropertyValue_InContainer(Landscape, true);
+		UE_LOG(LogTemp, Display, TEXT("EXWORLD landscape Nanite on"));
+	}
 	FlushRenderingCommands();
 	UE_LOG(LogTemp, Display, TEXT("EXWORLD landscape %d x %d at %.0f cm, material %s"), SizeX, SizeY, SpacingCm, *GetNameSafe(Landscape->LandscapeMaterial));
 
@@ -1086,7 +1101,11 @@ bool UEXDesertBuilder::BuildWorldMap(const FString& WorldFolder, const FString& 
 			const bool bSmall = Kind.StartsWith(TEXT("fern")) || Kind.StartsWith(TEXT("branch")) || Kind.StartsWith(TEXT("stone")) || Kind.StartsWith(TEXT("shrub"));
 			const bool bLandmark = Kind == TEXT("kapok") || Kind == TEXT("baobab") || Kind == TEXT("acacia");
 			const bool bFar = Kind.StartsWith(TEXT("far_"));
-			const float CullM = bSmall ? 220.0f : (bLandmark ? 1500.0f : (bFar ? 5000.0f : 850.0f));
+			// Tighter distances and fewer shadow casters (2026-12-13, "lento, trava muito"): only the big trees cast
+			// shadows and feed Lumen's distance fields; palms, cecropias and the small cover are lit but cost no shadow
+			// or distance-field work. Under the canopy and in the haze the shorter distances do not show.
+			const bool bBigTree = bLandmark || Kind.StartsWith(TEXT("canopy")) || Kind.StartsWith(TEXT("mangrove"));
+			const float CullM = bSmall ? 150.0f : (bLandmark ? 1200.0f : (bFar ? 3000.0f : 600.0f));
 			TMap<FIntPoint, TArray<FTransform>> Blocks;
 			for (const FTransform& Transform : Group.Value)
 			{
@@ -1095,7 +1114,11 @@ bool UEXDesertBuilder::BuildWorldMap(const FString& WorldFolder, const FString& 
 			}
 			for (const TPair<FIntPoint, TArray<FTransform>>& Block : Blocks)
 			{
-				AddInstances(World, Mesh, Block.Value, false, CullM, TEXT("World/Selva"))->SetCastShadow(!bSmall && !bFar);
+				UHierarchicalInstancedStaticMeshComponent* Plants = AddInstances(World, Mesh, Block.Value, false, CullM, TEXT("World/Selva"));
+				Plants->SetCastShadow(bBigTree);
+				Plants->bAffectDistanceFieldLighting = bBigTree;
+				Plants->bVisibleInRayTracing = false;
+				Plants->MarkRenderStateDirty();
 			}
 			Placed += Group.Value.Num();
 			continue;
